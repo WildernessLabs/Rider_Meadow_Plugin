@@ -61,7 +61,7 @@ jobs:
         with:
           repository: WildernessLabs/Meadow.Debugging
           path: Meadow.Debugging
-          ref: dap-fixes
+          ref: main
           submodules: true
 
       - name: Setup NuGet
