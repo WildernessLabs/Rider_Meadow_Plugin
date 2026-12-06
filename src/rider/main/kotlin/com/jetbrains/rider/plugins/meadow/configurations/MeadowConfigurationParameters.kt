@@ -3,5 +3,6 @@ package com.jetbrains.rider.plugins.meadow.configurations
 import com.intellij.openapi.project.Project
 
 data class MeadowConfigurationParameters(var projectFilePath: String, val project: Project) {
-
+    /** Lets the debugger run methods such as ToString() when showing variables. Off by default: it can disturb a suspended device. */
+    var allowMethodEvaluation: Boolean = false
 }

@@ -6,12 +6,13 @@ import com.jetbrains.rider.model.RunnableProjectsModel
 import com.jetbrains.rider.run.configurations.controls.*
 
 class MeadowConfigurationViewModel(val projectSelector: ProjectSelector,
+                                val allowMethodEvaluation: FlagEditor,
                                 private val runnableProjectsModel: RunnableProjectsModel?,
                                 private val lifetime: Lifetime
 ) : RunConfigurationViewModelBase() {
 
     override val controls: List<ControlBase>
-        get() = listOf(projectSelector)
+        get() = listOf(projectSelector, allowMethodEvaluation)
 
     private var isLoaded = false
     private val type = MeadowConfigurationType()
@@ -29,8 +30,9 @@ class MeadowConfigurationViewModel(val projectSelector: ProjectSelector,
         }
     }
 
-    fun reset(projectFilePath: String) {
+    fun reset(projectFilePath: String, allowMethodEvaluation: Boolean) {
         isLoaded = false
+        this.allowMethodEvaluation.isSelected.value = allowMethodEvaluation
         runnableProjectsModel?.projects?.adviseOnce(lifetime) { projectList ->
             if (projectFilePath.isEmpty()) {
                 projectList.firstOrNull { type.isApplicable(it.kind) }?.let { project ->
