@@ -27,16 +27,35 @@ class MeadowConfiguration(
 
     companion object {
         private const val PROJECT_PATH = "PROJECT_PATH"
+        private const val ALLOW_METHOD_EVALUATION = "ALLOW_METHOD_EVALUATION"
+        private const val PROPERTY_FILE_PREFIX = "meadow_debug_"
+        private const val STALE_PROPERTY_FILE_AGE_MS = 24L * 60 * 60 * 1000
+
+        // the property file of the session that is running; the next session removes it
+        private var lastPropertyFile: File? = null
+
+        /** Removes the previous session's property file and any left behind by sessions that never cleaned up. */
+        private fun deleteStalePropertyFiles() {
+            lastPropertyFile?.delete()
+            lastPropertyFile = null
+
+            val tempDir = File(System.getProperty("java.io.tmpdir"))
+            val cutoff = System.currentTimeMillis() - STALE_PROPERTY_FILE_AGE_MS
+            tempDir.listFiles { f -> f.name.startsWith(PROPERTY_FILE_PREFIX) && f.name.endsWith(".props") && f.lastModified() < cutoff }
+                ?.forEach { it.delete() }
+        }
     }
 
     override val provider: DevicesProvider = MeadowDevicesProvider(project)
 
     override fun readExternal(element: Element) {
         parameters.projectFilePath = JDOMExternalizerUtil.readField(element, PROJECT_PATH) ?: ""
+        parameters.allowMethodEvaluation = JDOMExternalizerUtil.readField(element, ALLOW_METHOD_EVALUATION) == "true"
     }
 
     override fun writeExternal(element: Element) {
         JDOMExternalizerUtil.writeField(element, PROJECT_PATH, parameters.projectFilePath)
+        JDOMExternalizerUtil.writeField(element, ALLOW_METHOD_EVALUATION, parameters.allowMethodEvaluation.toString())
     }
 
     override fun getProjectFilePath(): String {
@@ -61,18 +80,25 @@ class MeadowConfiguration(
         // Generate MSBuild property file — adapter reads OutputPath + AssemblyName from this
         val outputDir = executable.appPath.parentFile.absolutePath
         val assemblyName = executable.appPath.nameWithoutExtension
-        val tempFile = File.createTempFile("meadow_debug_", ".props")
+        deleteStalePropertyFiles()
+        val tempFile = File.createTempFile(PROPERTY_FILE_PREFIX, ".props")
         tempFile.writeText("OutputPath=${outputDir}${File.separator}\nAssemblyName=${assemblyName}\n")
         tempFile.deleteOnExit()
+        lastPropertyFile = tempFile
 
         val debugPort = MeadowDebugPortProvider.getNextDebuggingPort()
 
-        return mapOf(
+        val arguments = mutableMapOf<String, Any?>(
             "projectPath" to executable.projectFilePath,
             "projectConfiguration" to "Debug",
             "serial" to executable.device.port,
             "debugPort" to debugPort,
-            "msbuildPropertyFile" to tempFile.absolutePath
+            "msbuildPropertyFile" to tempFile.absolutePath,
+            "debuggerName" to "Rider"
         )
+        if (parameters.allowMethodEvaluation) {
+            arguments["allowMethodEvaluation"] = true
+        }
+        return arguments
     }
 }
