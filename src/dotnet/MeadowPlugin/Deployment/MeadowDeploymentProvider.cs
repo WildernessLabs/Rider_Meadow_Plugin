@@ -115,7 +115,7 @@ public class MeadowDeploymentProvider : IDeploymentProvider
         var propsFile = Path.Combine(Path.GetTempPath(), $"meadow_deploy_{Guid.NewGuid():N}.props");
         File.WriteAllText(propsFile, $"OutputPath={outputPath}{Path.DirectorySeparatorChar}\nAssemblyName={assemblyName}\n");
 
-        var projectPath = Path.GetDirectoryName(meadowDeploymentArgs.ProjectFilePath) ?? ".";
+        var projectPath = Path.GetDirectoryName(meadowDeploymentArgs.ProjectFilePath.Value) ?? ".";
         var configuration = "Debug"; // Could be extracted from args if needed
 
         try

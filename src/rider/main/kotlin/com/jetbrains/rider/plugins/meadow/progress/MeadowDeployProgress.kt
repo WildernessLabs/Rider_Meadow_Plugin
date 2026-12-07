@@ -4,10 +4,11 @@ import com.intellij.openapi.progress.ProgressIndicator
 import com.intellij.openapi.progress.ProgressManager
 import com.intellij.openapi.progress.Task
 import com.intellij.openapi.project.Project
-import com.intellij.platform.dap.DapEventConsumer
-import org.eclipse.lsp4j.debug.ProgressEndEventArguments
-import org.eclipse.lsp4j.debug.ProgressStartEventArguments
-import org.eclipse.lsp4j.debug.ProgressUpdateEventArguments
+import com.jetbrains.dap.impl.DapClientHandlersBuilder
+import com.jetbrains.dap.protocol.ProgressEndEvent
+import com.jetbrains.dap.protocol.ProgressStartEvent
+import com.jetbrains.dap.protocol.ProgressUpdateEvent
+import com.jetbrains.dap.protocol.TerminatedEvent
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
 
@@ -70,37 +71,12 @@ class MeadowDeployProgress(private val project: Project) {
 }
 
 /**
- * Wraps Rider's event consumer so every event still reaches Rider unchanged, and the progress events also reach
- * [MeadowDeployProgress]. A proxy is used so a change in the consumer's signatures cannot stop the plugin from
- * compiling, and a failure here can never stop an event from being delivered.
+ * Subscribes to the progress events, which Rider itself ignores. These handlers are added to Rider's own, and a
+ * failure here must never get in the way of the debugger.
  */
-fun DapEventConsumer.withProgress(progress: MeadowDeployProgress): DapEventConsumer {
-    val delegate = this
-    return java.lang.reflect.Proxy.newProxyInstance(
-        DapEventConsumer::class.java.classLoader,
-        arrayOf(DapEventConsumer::class.java)
-    ) { _, method, args ->
-        try {
-            when (method.name) {
-                "progressStart" -> (args?.firstOrNull() as? ProgressStartEventArguments)?.let {
-                    progress.start(it.progressId, it.title ?: "Deploying", it.message, it.percentage)
-                }
-                "progressUpdate" -> (args?.firstOrNull() as? ProgressUpdateEventArguments)?.let {
-                    progress.update(it.progressId, it.message, it.percentage)
-                }
-                "progressEnd" -> (args?.firstOrNull() as? ProgressEndEventArguments)?.let {
-                    progress.end(it.progressId)
-                }
-                "terminated" -> progress.endAll()
-            }
-        } catch (_: Throwable) {
-            // the progress display must never get in the way of the debugger
-        }
-
-        try {
-            if (args == null) method.invoke(delegate) else method.invoke(delegate, *args)
-        } catch (e: java.lang.reflect.InvocationTargetException) {
-            throw e.targetException
-        }
-    } as DapEventConsumer
+fun DapClientHandlersBuilder.showProgress(progress: MeadowDeployProgress) {
+    event(ProgressStartEvent) { args -> progress.start(args.progressId, args.title, args.message, args.percentage) }
+    event(ProgressUpdateEvent) { args -> progress.update(args.progressId, args.message, args.percentage) }
+    event(ProgressEndEvent) { args -> progress.end(args.progressId) }
+    event(TerminatedEvent) { progress.endAll() }
 }

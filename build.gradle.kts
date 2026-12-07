@@ -52,17 +52,23 @@ val riderSdkPath by lazy {
 
 dependencies {
     intellijPlatform {
-        rider(riderSdkVersion, useInstaller = false)
+        rider(riderSdkVersion) {
+            useInstaller = false
+        }
         jetbrainsRuntime()
         bundledLibrary("lib/testFramework.jar")
         bundledModule("intellij.platform.dap")
+        bundledModule("intellij.platform.dap.protocol")
+        bundledModule("intellij.platform.debugger")
+        bundledModule("intellij.rd.client")
+        bundledModule("intellij.rider.rdclient.dotnet")
     }
     testImplementation(libs.openTest4J)
 }
 
 kotlin {
     jvmToolchain {
-        languageVersion = JavaLanguageVersion.of(17)
+        languageVersion = JavaLanguageVersion.of(25)
     }
 }
 
@@ -117,16 +123,11 @@ tasks {
         dependsOn(rdGen, generateDotNetSdkProperties, generateNuGetConfig)
     }
 
-    val publishDotnet by registering {
+    val publishDotnet by registering(Exec::class) {
         dependsOn(rdGen, generateDotNetSdkProperties, generateNuGetConfig)
-        doLast {
-            val dotNetCliPath = projectDir.resolve("dotnet-sdk.cmd")
-            exec {
-                executable(dotNetCliPath)
-                args("publish", "-c", buildConfiguration, dotNetProjectPath)
-                workingDir = projectDir
-            }
-        }
+        executable(projectDir.resolve("dotnet-sdk.cmd"))
+        args("publish", "-c", buildConfiguration, dotNetProjectPath)
+        workingDir = projectDir
     }
 
     val copyDapAdapter by registering(Copy::class) {
@@ -196,6 +197,7 @@ tasks {
                 "Newtonsoft.Json.dll",
                 "System.CodeDom.dll",
                 "System.Configuration.ConfigurationManager.dll",
+                "**/System.Diagnostics.EventLog.dll",
                 "System.Diagnostics.EventLog.dll",
                 "System.Drawing.Common.dll",
                 "System.IO.Ports.dll",

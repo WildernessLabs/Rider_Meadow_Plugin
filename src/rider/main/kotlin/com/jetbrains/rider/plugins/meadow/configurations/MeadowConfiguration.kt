@@ -3,10 +3,6 @@ package com.jetbrains.rider.plugins.meadow.configurations
 import com.intellij.execution.configurations.ConfigurationFactory
 import com.intellij.openapi.project.Project
 import com.intellij.openapi.util.JDOMExternalizerUtil
-import com.intellij.platform.dap.DapLaunchArgumentsProvider
-import com.intellij.platform.dap.DapStartRequest
-import com.intellij.platform.dap.DebugAdapterId
-import com.jetbrains.rider.plugins.meadow.dap.MeadowDebugAdapterId
 import com.jetbrains.rider.plugins.meadow.devices.MeadowDevicesProvider
 import com.jetbrains.rider.run.configurations.IProjectBasedRunConfiguration
 import com.jetbrains.rider.run.configurations.RiderRunConfiguration
@@ -22,8 +18,7 @@ class MeadowConfiguration(
     factory: ConfigurationFactory,
     val parameters: MeadowConfigurationParameters
 ) : RiderRunConfiguration(name, project, factory, { MeadowConfigurationEditor(it) }, MeadowExecutorFactory(parameters)),
-    DevicesConfiguration, IProjectBasedRunConfiguration,
-    DapLaunchArgumentsProvider {
+    DevicesConfiguration, IProjectBasedRunConfiguration {
 
     companion object {
         private const val PROJECT_PATH = "PROJECT_PATH"
@@ -70,11 +65,8 @@ class MeadowConfiguration(
     // Return empty list for now; extend later with real usage metrics.
     override fun getAdditionalUsageData(): List<EventPair<*>> = emptyList()
 
-    // DapLaunchArgumentsProvider — tells DapProgramRunner how to launch the DAP adapter
-    override val adapterId: DebugAdapterId = MeadowDebugAdapterId
-    override val request: DapStartRequest = DapStartRequest.Launch
-
-    override fun arguments(): Map<String, Any?> {
+    /** The arguments of the DAP launch request, see [MeadowLaunchArgumentsProvider]. */
+    fun launchArguments(): Map<String, Any?> {
         val executable = parameters.toExecutable(project)
 
         // Generate MSBuild property file — adapter reads OutputPath + AssemblyName from this
@@ -94,7 +86,9 @@ class MeadowConfiguration(
             "serial" to executable.device.port,
             "debugPort" to debugPort,
             "msbuildPropertyFile" to tempFile.absolutePath,
-            "debuggerName" to "Rider"
+            "debuggerName" to "Rider",
+            // Rider does not advertise progress support in its initialize request, so ask for the events here
+            "supportsProgressReporting" to true
         )
         if (parameters.allowMethodEvaluation) {
             arguments["allowMethodEvaluation"] = true

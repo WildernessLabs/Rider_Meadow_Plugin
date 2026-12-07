@@ -36,7 +36,7 @@ object MeadowDeviceKind : DeviceKind(
     MeadowBundle.message("meadow.os.category.message"),
     MeadowBundle.message("meadow.os.category.message") // using same bundle key; adjust if a distinct category name is needed
 ) {
-    override fun getMissingDevicesAction(): AnAction =  NoDeviceAction(MeadowBundle.message("meadow.missing.device.message"), AllIcons.General.Warning)
+    override fun getMissingDevicesAction(project: Project): AnAction = NoDeviceAction(MeadowBundle.message("meadow.missing.device.message"), AllIcons.General.Warning)
 }
 
 data class MeadowDevice(val port: String) : Device(port, Icons.Main, MeadowDeviceKind)

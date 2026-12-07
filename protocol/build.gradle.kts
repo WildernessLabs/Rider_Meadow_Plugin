@@ -5,6 +5,11 @@ plugins {
     id("com.jetbrains.rdgen") version libs.versions.rdGen
 }
 
+// rdgen loads classes from the Rider SDK, so it needs the same Java version as the SDK.
+kotlin {
+    jvmToolchain(25)
+}
+
 dependencies {
     implementation(libs.rdGen)
     implementation(libs.kotlinStdLib)
