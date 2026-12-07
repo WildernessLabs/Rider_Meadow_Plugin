@@ -15,3 +15,8 @@ pluginManagement {
         }
     }
 }
+
+// Lets Gradle download the Java toolchain the build asks for when none is found.
+plugins {
+    id("org.gradle.toolchains.foojay-resolver-convention") version "1.0.0"
+}

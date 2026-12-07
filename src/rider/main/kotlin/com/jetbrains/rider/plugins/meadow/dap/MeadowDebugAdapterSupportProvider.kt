@@ -9,8 +9,6 @@ import com.intellij.openapi.extensions.PluginId
 import com.intellij.openapi.project.Project
 import com.intellij.openapi.rd.util.lifetime
 import com.intellij.platform.dap.DapBreakpointsDescription
-import com.intellij.platform.dap.DapClient
-import com.intellij.platform.dap.DapEventConsumer
 import com.intellij.platform.dap.DebugAdapterDescriptor
 import com.intellij.platform.dap.DebugAdapterSupportProvider
 import com.intellij.platform.dap.connection.CommandLineDebugAdapterHandle
@@ -19,10 +17,14 @@ import com.jetbrains.rider.plugins.meadow.configurations.MeadowConfiguration
 import com.jetbrains.rider.plugins.meadow.configurations.toExecutable
 import com.jetbrains.rider.plugins.meadow.model.meadowPluginModel
 import com.jetbrains.rider.plugins.meadow.progress.MeadowDeployProgress
-import com.jetbrains.rider.plugins.meadow.progress.withProgress
+import com.jetbrains.rider.plugins.meadow.progress.showProgress
+import com.intellij.platform.dap.DapCustomization
+import com.jetbrains.dap.impl.DapClientHandlersBuilder
+import com.intellij.openapi.util.registry.Registry
 import com.jetbrains.rider.projectView.solution
-import org.eclipse.lsp4j.debug.InitializeRequestArguments
 import java.nio.file.Files
+
+private const val LAUNCH_TIMEOUT_MS = 15 * 60 * 1000
 
 class MeadowDebugAdapterSupportProvider : DebugAdapterSupportProvider<MeadowDebugAdapterId> {
     override val adapterId = MeadowDebugAdapterId
@@ -36,6 +38,9 @@ class MeadowDebugAdapterSupportProvider : DebugAdapterSupportProvider<MeadowDebu
                 executionResult: ExecutionResult?,
                 sessionId: String,
             ): DebugAdapterHandle {
+                // The adapter answers the launch request only after deploying, which can take minutes
+                allowForDeployTime()
+
                 // Release serial port before adapter takes exclusive access
                 val config = environment.runnerAndConfigurationSettings?.configuration as? MeadowConfiguration
                 if (config != null) {
@@ -69,16 +74,20 @@ class MeadowDebugAdapterSupportProvider : DebugAdapterSupportProvider<MeadowDebu
                 return CommandLineDebugAdapterHandle(commandLine)
             }
 
-            // Deployment progress arrives as standard DAP events; show them in the status bar.
-            override fun createClient(consumer: DapEventConsumer): DapClient =
-                super.createClient(consumer.withProgress(MeadowDeployProgress(project)))
+            // Rider warns "Program launch timeout" after dap.timeout.launch (10 seconds by default).
+            // The setting is shared by all debug adapters, and is only ever raised.
+            private fun allowForDeployTime() {
+                val timeout = Registry.get("dap.timeout.launch")
+                if (timeout.asInteger() < LAUNCH_TIMEOUT_MS) timeout.setValue(LAUNCH_TIMEOUT_MS)
+            }
 
-            override fun createInitializeParams(): InitializeRequestArguments =
-                super.createInitializeParams().apply {
-                    clientID = "rider"
-                    clientName = "JetBrains Rider"
-                    supportsProgressReporting = true
+            // Deployment progress arrives as standard DAP events; show them in the status bar.
+            override val customization = object : DapCustomization() {
+                override fun registerProtocolHandlers(builder: DapClientHandlersBuilder) {
+                    super.registerProtocolHandlers(builder)
+                    builder.showProgress(MeadowDeployProgress(project))
                 }
+            }
 
             override val breakpointsDescription = DapBreakpointsDescription(
                 MeadowLineBreakpointType::class.java,

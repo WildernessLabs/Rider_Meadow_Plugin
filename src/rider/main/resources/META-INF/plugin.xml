@@ -19,6 +19,8 @@
 
         <notificationGroup id="Meadow Deployment" displayType="BALLOON" key="notification.group.meadow.deployment" />
 
+        <platform.dap.launchArgumentsProvider
+            implementation="com.jetbrains.rider.plugins.meadow.dap.MeadowLaunchArgumentsProvider" />
         <platform.dap.debugAdapterSupportProvider
             implementation="com.jetbrains.rider.plugins.meadow.dap.MeadowDebugAdapterSupportProvider" />
         <xdebugger.breakpointType

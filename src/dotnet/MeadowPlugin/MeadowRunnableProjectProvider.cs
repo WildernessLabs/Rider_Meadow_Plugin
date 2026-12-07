@@ -25,9 +25,9 @@ public class MeadowRunnableProjectProvider : IRunnableProjectProvider
         var projectOutputs = project.TargetFrameworkIds.Where(x=>x.IsNetStandard).Select(tfm =>
             ProjectOutputBuilder.Create(
                 tfm.ToRdTargetFrameworkInfo(),
-                project.GetOutputFilePath(tfm).NormalizeSeparators(FileSystemPathEx.SeparatorStyle.Unix),
+                project.GetOutputFilePath(tfm),
                 [],
-                project.GetOutputFilePath(tfm).Directory.NormalizeSeparators(FileSystemPathEx.SeparatorStyle.Unix))).ToList();
+                project.GetOutputFilePath(tfm).Directory)).ToList();
         
         return new RunnableProject(
             name,
