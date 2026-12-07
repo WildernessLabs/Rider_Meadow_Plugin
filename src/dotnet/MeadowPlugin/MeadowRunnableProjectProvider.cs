@@ -22,7 +22,8 @@ public class MeadowRunnableProjectProvider : IRunnableProjectProvider
         if (!sdk.StartsWith(MeadowOsSdkPrefix, StringComparison.OrdinalIgnoreCase)) return null;
         
         
-        var projectOutputs = project.TargetFrameworkIds.Where(x=>x.IsNetStandard).Select(tfm =>
+        // Meadow OS 2.x apps target netstandard2.1, and 3.x apps target net10.0
+        var projectOutputs = project.TargetFrameworkIds.Where(x => x.IsNetStandard || x.IsNetCoreApp).Select(tfm =>
             ProjectOutputBuilder.Create(
                 tfm.ToRdTargetFrameworkInfo(),
                 project.GetOutputFilePath(tfm),
