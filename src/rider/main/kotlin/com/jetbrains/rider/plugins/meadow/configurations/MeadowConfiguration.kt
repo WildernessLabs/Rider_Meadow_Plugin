@@ -1,6 +1,7 @@
 package com.jetbrains.rider.plugins.meadow.configurations
 
 import com.intellij.execution.configurations.ConfigurationFactory
+import com.intellij.execution.configurations.RunConfiguration
 import com.intellij.openapi.project.Project
 import com.intellij.openapi.util.JDOMExternalizerUtil
 import com.jetbrains.rider.plugins.meadow.devices.MeadowDevicesProvider
@@ -42,6 +43,15 @@ class MeadowConfiguration(
     }
 
     override val provider: DevicesProvider = MeadowDevicesProvider(project)
+
+    // The platform makes new configurations by cloning the template. The default clone is shallow, so every
+    // configuration would share one parameters object and take whichever project was written to it last.
+    override fun clone(): RunConfiguration {
+        val copy = MeadowConfiguration(name, project, requireNotNull(factory), parameters.copyParameters())
+        copy.doCopyOptionsFrom(this)
+        copyCopyableDataTo(copy)
+        return copy
+    }
 
     override fun readExternal(element: Element) {
         parameters.projectFilePath = JDOMExternalizerUtil.readField(element, PROJECT_PATH) ?: ""

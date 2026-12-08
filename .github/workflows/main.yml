@@ -105,6 +105,10 @@ jobs:
         run: ./gradlew -PbuildConfiguration=Release -PbuildNumber=${{ github.run_number }} buildPlugin
         working-directory: ./main
 
+      - name: Run unit tests
+        run: ./gradlew -PbuildConfiguration=Release test
+        working-directory: ./main
+
       - if: matrix.image == 'ubuntu-latest' # for the purpose of uploading. Only on Linux to avoid zip name clash
         name: Unpack distribution 
         shell: pwsh

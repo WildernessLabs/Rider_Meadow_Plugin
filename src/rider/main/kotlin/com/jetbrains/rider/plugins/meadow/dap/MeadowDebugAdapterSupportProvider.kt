@@ -23,8 +23,25 @@ import com.jetbrains.dap.impl.DapClientHandlersBuilder
 import com.intellij.openapi.util.registry.Registry
 import com.jetbrains.rider.projectView.solution
 import java.nio.file.Files
+import java.nio.file.Path
 
 private const val LAUNCH_TIMEOUT_MS = 15 * 60 * 1000
+
+/**
+ * Runs the portable build with dotnet, as the VS Code extension does, so it works on Windows, macOS and Linux.
+ * The .exe is a Windows only launcher, kept as a fallback.
+ */
+internal fun adapterCommandLine(adapterDir: Path, ideLogDir: Path): GeneralCommandLine {
+    val adapterDll = adapterDir.resolve("meadow-debugging.dll")
+    val commandLine = if (Files.exists(adapterDll)) {
+        // a log file for every session, so a problem can be investigated afterwards
+        GeneralCommandLine("dotnet", adapterDll.toString(), "--trace", "--log-dir=${ideLogDir.resolve("meadow-adapter")}")
+    } else {
+        GeneralCommandLine(adapterDir.resolve("meadow-debugging.exe").toString())
+    }
+    commandLine.workDirectory = adapterDir.toFile()
+    return commandLine
+}
 
 class MeadowDebugAdapterSupportProvider : DebugAdapterSupportProvider<MeadowDebugAdapterId> {
     override val adapterId = MeadowDebugAdapterId
@@ -58,18 +75,8 @@ class MeadowDebugAdapterSupportProvider : DebugAdapterSupportProvider<MeadowDebu
                     PluginId.getId("com.wildernesslabs.rider.meadow")
                 )!!.pluginPath
                 val adapterDir = pluginPath.resolve("DapAdapter")
-                val adapterDll = adapterDir.resolve("meadow-debugging.dll")
 
-                // Run the portable build with dotnet, as the VS Code extension does, so it works on Windows,
-                // macOS and Linux. The .exe is a Windows only launcher. Keep it as a fallback.
-                val commandLine = if (Files.exists(adapterDll)) {
-                    // a log file for every session, so a problem can be investigated afterwards
-                    val logDir = PathManager.getLogDir().resolve("meadow-adapter")
-                    GeneralCommandLine("dotnet", adapterDll.toString(), "--trace", "--log-dir=$logDir")
-                } else {
-                    GeneralCommandLine(adapterDir.resolve("meadow-debugging.exe").toString())
-                }
-                commandLine.workDirectory = adapterDir.toFile()
+                val commandLine = adapterCommandLine(adapterDir, PathManager.getLogDir())
 
                 return CommandLineDebugAdapterHandle(commandLine)
             }

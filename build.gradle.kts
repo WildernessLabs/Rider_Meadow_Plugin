@@ -64,6 +64,7 @@ dependencies {
         bundledModule("intellij.rider.rdclient.dotnet")
     }
     testImplementation(libs.openTest4J)
+    testImplementation(libs.testng)
 }
 
 kotlin {
@@ -77,6 +78,9 @@ sourceSets {
         kotlin.srcDir("src/rider/generated/kotlin")
         kotlin.srcDir("src/rider/main/kotlin")
         resources.srcDir("src/rider/main/resources")
+    }
+    test {
+        kotlin.srcDir("src/rider/test/kotlin")
     }
 }
 
